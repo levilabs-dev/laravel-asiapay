@@ -14,7 +14,8 @@ use LeviLabs\LaravelAsiapay\Support\JwtSigner;
 use LeviLabs\LaravelAsiapay\Tests\TestCase;
 
 it('creates an order and persists it', function () {
-    $redirect = 'https://apitest.asiapay.iq:5443/payment/web/paygate?prepay_id=abc';
+    // Real Cross-App URLs carry a ~1,100 char base64 params blob.
+    $redirect = 'https://apitest.asiapay.iq:5443/demo/middle_page/index.html?businessType=CrossAppPay&params='.str_repeat('eyJjaGVja091dFN0ciI6', 60);
 
     Http::fake([
         '*/payment/gateway/payment/v1/token' => Http::response([

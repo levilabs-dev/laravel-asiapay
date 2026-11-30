@@ -22,7 +22,7 @@ return new class extends Migration
             $table->decimal('amount', 12, 3);
             $table->string('currency', 3)->default('IQD');
             $table->string('title')->nullable();
-            $table->string('redirect_url')->nullable();
+            $table->text('redirect_url')->nullable();
             $table->json('meta')->nullable();
             $table->nullableMorphs('payable');
             $table->timestamp('checked_at')->nullable();
