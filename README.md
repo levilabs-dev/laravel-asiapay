@@ -128,7 +128,7 @@ Authoritative outcome for fulfillment — use from the webhook handler, the retu
 ```php
 $status = AsiapayPayment::queryOrder('ORDER-123');
 
-$status->orderStatus;   // OrderStatus::PaySuccess | PayFail | …
+$status->orderStatus;   // OrderStatus::WaitPay | PaySuccess | PayFail | …
 $status->isSuccessful(); // PAY_SUCCESS
 $status->transId;
 $status->paymentOrderId;
@@ -206,6 +206,7 @@ try {
 - **Verify webhook signatures** before updating order state; match `merch_order_id`, amount, and currency.
 - **Use `queryOrder`** before fulfilling high-value orders — do not rely on redirect URLs alone.
 - **TLS verification is never disabled** in this SDK.
+- **Response and webhook signatures** are verified by decoding the HS256 `sign` and requiring every signed claim to match the body. AsiaPay signs a flattened subset of fields (not the whole envelope), so only signed fields are trusted.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
@@ -216,6 +217,14 @@ composer test        # Pest
 composer analyse     # PHPStan level 8
 composer format      # Laravel Pint
 ```
+
+An opt-in round trip against the real AsiaPay testbed lives in `tests/Live` and is skipped unless credentials are exported:
+
+```bash
+ASIAPAY_LIVE_APP_KEY=… ASIAPAY_LIVE_APP_SECRET=… ASIAPAY_LIVE_PRIVATE_KEY=… ASIAPAY_LIVE_APP_ID=… ASIAPAY_LIVE_MERCH_CODE=… vendor/bin/pest tests/Live
+```
+
+If every signed call fails with `60200099 Verify the sign field failed.` while the token call succeeds, the private key does not belong to that App ID / merchant code — ask AsiaPay to re-issue the testbed key.
 
 ## AsiaPay API reference
 
@@ -242,7 +251,7 @@ Official merchant integration guide:
 
 | Response field | Example |
 | -------------- | ------- |
-| Query `order_status` | `PAY_SUCCESS` |
+| Query `order_status` | `WAIT_PAY` (unpaid), `PAY_SUCCESS` |
 | Webhook `trade_status` | `Completed` |
 | Refund `refund_status` | `REFUND_SUCCESS` |
 

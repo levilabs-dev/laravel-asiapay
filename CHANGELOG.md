@@ -4,6 +4,11 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 
 ## Unreleased
 
+- Fix response and webhook signature verification: AsiaPay signs a flattened subset of fields (e.g. `msg`, `result`, `nonce_str`, `code`, `merch_order_id`, `order_status`), not the whole body. Re-signing the body and comparing strings rejected every real response; signed claims are now decoded and matched field by field.
+- Add `OrderStatus::WaitPay` (`WAIT_PAY`, the testbed status for unpaid orders) and `OrderStatus::isPending()`.
+- Read `errorCode` / `errorMsg` from failed gateway responses so exceptions carry AsiaPay's code (e.g. `60200099`, `60320031`).
+- Default token cache TTL lowered to 40 minutes, matching AsiaPay's official SDK (tokens live 60 minutes).
+- Add an opt-in live testbed suite (`tests/Live`), verified against Checkout, Cross-App and PWA.
 - Bump `firebase/php-jwt` to `^7.2` (security hardening; HS256 usage unchanged).
 
 ## 1.0.0

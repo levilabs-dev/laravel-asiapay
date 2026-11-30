@@ -42,3 +42,42 @@ it('rejects a tampered webhook payload', function () {
 
     expect(JwtSigner::verify($payload, $privateKey))->toBeFalse();
 });
+
+it('verifies a response signed over a flattened subset of the body', function () {
+    $privateKey = TestCase::TEST_PRIVATE_KEY;
+
+    // Shape observed on the AsiaPay testbed: the JWT claims flatten envelope
+    // status fields with biz_content fields and omit redirect_url/sign_type.
+    $response = [
+        'result' => 'SUCCESS',
+        'code' => '0',
+        'msg' => 'success',
+        'nonce_str' => '02c0e005e98745799668cbfabaa6b699',
+        'sign_type' => 'JWTSecret',
+        'biz_content' => [
+            'merch_order_id' => 'OTO1',
+            'prepay_id' => 'prepay-1',
+            'redirect_url' => 'https://apitest.asiapay.iq:5443/payment/web/paygate?x=1',
+        ],
+    ];
+    $response['sign'] = JwtSigner::sign([
+        'msg' => 'success',
+        'result' => 'SUCCESS',
+        'nonce_str' => '02c0e005e98745799668cbfabaa6b699',
+        'code' => '0',
+        'merch_order_id' => 'OTO1',
+        'prepay_id' => 'prepay-1',
+    ], $privateKey);
+
+    expect(JwtSigner::verify($response, $privateKey))->toBeTrue();
+
+    $response['biz_content']['prepay_id'] = 'other';
+    expect(JwtSigner::verify($response, $privateKey))->toBeFalse();
+});
+
+it('rejects a signature made with another key', function () {
+    $payload = ['merch_order_id' => 'X', 'trade_status' => 'Completed'];
+    $payload['sign'] = JwtSigner::sign($payload, 'some-other-key-that-is-long-enough-123');
+
+    expect(JwtSigner::verify($payload, TestCase::TEST_PRIVATE_KEY))->toBeFalse();
+});

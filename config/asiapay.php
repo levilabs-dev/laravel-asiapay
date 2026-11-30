@@ -14,7 +14,10 @@ return [
     */
     'default' => env('ASIAPAY_MERCHANT', 'default'),
 
-    'token_cache_ttl_seconds' => (int) env('ASIAPAY_TOKEN_TTL', 3300),
+    /*
+    | AsiaPay tokens live for 60 minutes; the official SDK refreshes after 40.
+    */
+    'token_cache_ttl_seconds' => (int) env('ASIAPAY_TOKEN_TTL', 2400),
 
     /*
     |--------------------------------------------------------------------------

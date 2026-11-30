@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace LeviLabs\LaravelAsiapay\Enums;
 
 /**
- * order_status from payment.queryorder (documented example: PAY_SUCCESS).
+ * order_status from payment.queryorder.
+ *
+ * Observed on the AsiaPay testbed: WAIT_PAY (created, not yet paid) and
+ * PAY_SUCCESS (documented). Anything else maps to Unknown and is treated as
+ * non-terminal, so the sync command keeps re-checking it.
  */
 enum OrderStatus: string
 {
+    case WaitPay = 'WAIT_PAY';
+
     case PaySuccess = 'PAY_SUCCESS';
 
     case PayFail = 'PAY_FAIL';
@@ -34,6 +40,11 @@ enum OrderStatus: string
             self::PaySuccess, self::PayFail, self::PayClosed => true,
             default => false,
         };
+    }
+
+    public function isPending(): bool
+    {
+        return $this === self::WaitPay || $this === self::PayPending;
     }
 
     public function isSuccessful(): bool

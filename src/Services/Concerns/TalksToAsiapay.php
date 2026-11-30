@@ -112,7 +112,7 @@ trait TalksToAsiapay
             throw AsiapayException::missingAccessToken();
         }
 
-        Cache::put($key, $token, (int) config('asiapay.token_cache_ttl_seconds', 3300));
+        Cache::put($key, $token, (int) config('asiapay.token_cache_ttl_seconds', 2400));
 
         return $token;
     }
@@ -188,10 +188,13 @@ trait TalksToAsiapay
         }
 
         if ($response->failed()) {
+            $code = $response->json('code') ?? $response->json('errorCode');
+            $message = $response->json('msg') ?? $response->json('errorMsg');
+
             throw AsiapayException::requestFailed(
                 $action,
-                is_string($response->json('code')) ? $response->json('code') : null,
-                is_string($response->json('msg')) ? $response->json('msg') : $response->body(),
+                is_string($code) || is_int($code) ? (string) $code : null,
+                is_string($message) ? $message : $response->body(),
             );
         }
 

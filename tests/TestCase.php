@@ -60,7 +60,21 @@ abstract class TestCase extends Orchestra
             'biz_content' => $bizContent,
         ];
 
-        $envelope['sign'] = JwtSigner::sign($envelope, $privateKey);
+        // Mirror AsiaPay: the sign covers a flattened subset (envelope status
+        // fields + scalar biz_content fields except redirect_url), not the body.
+        $claims = [
+            'msg' => $envelope['msg'],
+            'result' => $envelope['result'],
+            'nonce_str' => $envelope['nonce_str'],
+            'code' => $envelope['code'],
+        ];
+        foreach ($bizContent as $key => $value) {
+            if ($key !== 'redirect_url' && is_scalar($value)) {
+                $claims[$key] = $value;
+            }
+        }
+
+        $envelope['sign'] = JwtSigner::sign($claims, $privateKey);
 
         return $envelope;
     }

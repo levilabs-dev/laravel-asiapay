@@ -142,3 +142,59 @@ it('parses a verified webhook', function () {
     expect(AsiapayPayment::query()->where('merch_order_id', 'ORDER-WH')->value('trade_status'))
         ->not->toBeNull();
 });
+
+it('maps WAIT_PAY to a pending, non-terminal status', function () {
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'Bearer sandbox-token'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response(
+            test()->signedApiEnvelope([
+                'merch_order_id' => 'ORDER-WAIT',
+                'order_status' => 'WAIT_PAY',
+                'payment_order_id' => null,
+                'trans_time' => null,
+                'trans_currency' => 'IQD',
+                'total_amount' => '1000.000',
+            ]),
+            200,
+        ),
+    ]);
+
+    $status = app(AsiapayPaymentServiceContract::class)->queryOrder('ORDER-WAIT');
+
+    expect($status->orderStatus)->toBe(OrderStatus::WaitPay)
+        ->and($status->orderStatus->isPending())->toBeTrue()
+        ->and($status->orderStatus->isTerminal())->toBeFalse()
+        ->and($status->isSuccessful())->toBeFalse();
+});
+
+it('rejects a response whose signed claims do not match the body', function () {
+    $envelope = test()->signedApiEnvelope([
+        'merch_order_id' => 'ORDER-TAMPER',
+        'order_status' => 'WAIT_PAY',
+        'total_amount' => '1000.000',
+        'trans_currency' => 'IQD',
+    ]);
+    $envelope['biz_content']['order_status'] = 'PAY_SUCCESS';
+
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'sandbox-token'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response($envelope, 200),
+    ]);
+
+    app(AsiapayPaymentServiceContract::class)->queryOrder('ORDER-TAMPER');
+})->throws(AsiapayException::class, 'signature verification failed');
+
+it('throws on the HTTP 299 "order not found" envelope', function () {
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'sandbox-token'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response([
+            'errorCode' => '60320031',
+            'errorMsg' => 'The original order cannot be queried based on the order id.',
+            'result' => 'FAIL',
+            'code' => '60320031',
+            'msg' => 'The original order cannot be queried based on the order id.',
+        ], 299),
+    ]);
+
+    app(AsiapayPaymentServiceContract::class)->queryOrder('UNKNOWN');
+})->throws(AsiapayException::class, '60320031');
