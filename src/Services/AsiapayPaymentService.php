@@ -16,6 +16,7 @@ use LeviLabs\LaravelAsiapay\Events\PaymentStatusChecked;
 use LeviLabs\LaravelAsiapay\Events\WebhookReceived;
 use LeviLabs\LaravelAsiapay\Exceptions\AsiapayException;
 use LeviLabs\LaravelAsiapay\Services\Concerns\TalksToAsiapay;
+use LeviLabs\LaravelAsiapay\Support\OrderTitle;
 use LeviLabs\LaravelAsiapay\Support\WebhookVerifier;
 
 final class AsiapayPaymentService implements AsiapayPaymentServiceContract
@@ -50,7 +51,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
             'redirect_url' => $redirectUrl,
             'notify_url' => $notifyUrl,
             'timeout_express' => $order->timeoutExpress ?? (string) config('asiapay.timeout_express', '30m'),
-            'title' => $order->title,
+            'title' => OrderTitle::sanitize($order->title),
             'total_amount' => $this->formatAmount($order->totalAmount),
             'trade_type' => $order->tradeType->value,
             'trans_currency' => $order->currency ?? (string) config('asiapay.currency', 'IQD'),

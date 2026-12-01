@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use LeviLabs\LaravelAsiapay\Support\JwtSigner;
+use LeviLabs\LaravelAsiapay\Support\OrderTitle;
 use LeviLabs\LaravelAsiapay\Tests\TestCase;
 
 it('signs and verifies an API envelope', function () {
@@ -81,3 +82,12 @@ it('rejects a signature made with another key', function () {
 
     expect(JwtSigner::verify($payload, TestCase::TEST_PRIVATE_KEY))->toBeFalse();
 });
+
+it('strips characters AsiaPay forbids from order titles', function (string $input, string $expected) {
+    expect(OrderTitle::sanitize($input))->toBe($expected);
+})->with([
+    'hash and dash' => ['One to One - trip #42', 'One to One trip 42'],
+    'all forbidden' => ['~`!#$%^*()-+=|/<>?;:"[]{}\&', 'Payment'],
+    'kurdish kept' => ['گەشتی ژمارە 42', 'گەشتی ژمارە 42'],
+    'comma and dot kept' => ['Trip 42, Erbil.', 'Trip 42, Erbil.'],
+]);
