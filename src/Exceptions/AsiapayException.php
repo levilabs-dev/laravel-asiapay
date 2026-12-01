@@ -39,9 +39,11 @@ class AsiapayException extends RuntimeException
         return new self('AsiaPay token response did not include an access token.');
     }
 
-    public static function invalidResponseSignature(string $action): self
+    public static function invalidResponseSignature(string $action, ?string $reason = null): self
     {
-        return new self("AsiaPay {$action} response signature verification failed.");
+        $detail = $reason !== null ? " ({$reason})" : '';
+
+        return new self("AsiaPay {$action} response signature verification failed{$detail}.");
     }
 
     public static function missingPrivateKey(string $merchant): self

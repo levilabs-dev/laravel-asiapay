@@ -63,6 +63,20 @@ return [
         'ack_body' => env('ASIAPAY_WEBHOOK_ACK', 'SUCCESS'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Debug logging
+    |--------------------------------------------------------------------------
+    |
+    | Name a log channel to record every request, response and signature
+    | check (never the token, app secret or private key). Leave empty to
+    | disable. Inspect one order from the CLI: php artisan asiapay:inspect ID
+    |
+    */
+    'logging' => [
+        'channel' => env('ASIAPAY_LOG_CHANNEL'),
+    ],
+
     'http' => [
         'timeout' => (int) env('ASIAPAY_HTTP_TIMEOUT', 30),
         'retry_times' => (int) env('ASIAPAY_HTTP_RETRY_TIMES', 1),

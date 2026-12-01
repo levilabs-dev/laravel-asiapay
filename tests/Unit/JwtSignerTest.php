@@ -72,7 +72,8 @@ it('verifies a response signed over a flattened subset of the body', function ()
 
     expect(JwtSigner::verify($response, $privateKey))->toBeTrue();
 
-    $response['biz_content']['prepay_id'] = 'other';
+    // A critical signed field that disagrees with the body is rejected.
+    $response['biz_content']['merch_order_id'] = 'OTO2';
     expect(JwtSigner::verify($response, $privateKey))->toBeFalse();
 });
 
@@ -91,3 +92,54 @@ it('strips characters AsiaPay forbids from order titles', function (string $inpu
     'kurdish kept' => ['گەشتی ژمارە 42', 'گەشتی ژمارە 42'],
     'comma and dot kept' => ['Trip 42, Erbil.', 'Trip 42, Erbil.'],
 ]);
+
+it('accepts a paid response whose signed fields are formatted differently from the body', function () {
+    $privateKey = TestCase::TEST_PRIVATE_KEY;
+
+    $response = [
+        'result' => 'SUCCESS',
+        'code' => '0',
+        'msg' => 'success',
+        'nonce_str' => 'n1',
+        'sign_type' => 'JWTSecret',
+        'biz_content' => [
+            'merch_order_id' => 'OTA0000002012AB',
+            'order_status' => 'PAY_SUCCESS',
+            'trans_currency' => 'IQD',
+            'total_amount' => '2000.000',
+            'trans_id' => '0377830000000660613',
+            'trans_time' => '2026-12-01 13:40:00',
+            'payment_order_id' => '120011075616500500001001',
+        ],
+    ];
+    $response['sign'] = JwtSigner::sign([
+        'msg' => 'success',
+        'result' => 'SUCCESS',
+        'code' => '0',
+        'nonce_str' => 'n1',
+        'merch_order_id' => 'OTA0000002012AB',
+        'order_status' => 'PAY_SUCCESS',
+        'trans_currency' => 'IQD',
+        'total_amount' => 2000,                 // number vs "2000.000"
+        'trans_time' => 1796049600000,          // epoch ms vs "Y-m-d H:i:s"
+        'payer_msisdn' => '9647700000000',      // signed but not in the body
+    ], $privateKey);
+
+    $report = JwtSigner::inspect($response, $privateKey);
+
+    expect($report['valid'])->toBeTrue()
+        ->and($report['other_mismatches'])->toHaveKey('trans_time')
+        ->and($report['missing_from_body'])->toBe(['payer_msisdn']);
+});
+
+it('rejects a response whose signed order_status differs from the body', function () {
+    $privateKey = TestCase::TEST_PRIVATE_KEY;
+
+    $response = ['result' => 'SUCCESS', 'code' => '0', 'biz_content' => ['merch_order_id' => 'X', 'order_status' => 'PAY_SUCCESS']];
+    $response['sign'] = JwtSigner::sign(['merch_order_id' => 'X', 'order_status' => 'WAIT_PAY'], $privateKey);
+
+    $report = JwtSigner::inspect($response, $privateKey);
+
+    expect($report['valid'])->toBeFalse()
+        ->and($report['critical_mismatches'])->toHaveKey('order_status');
+});

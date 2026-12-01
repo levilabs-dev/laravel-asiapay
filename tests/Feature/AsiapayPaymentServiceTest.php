@@ -203,3 +203,51 @@ it('throws on the HTTP 299 "order not found" envelope', function () {
 
     app(AsiapayPaymentServiceContract::class)->queryOrder('UNKNOWN');
 })->throws(AsiapayException::class, '60320031');
+
+it('logs requests, responses and signature failures to the configured channel', function () {
+    config()->set('asiapay.logging.channel', 'asiapay-test');
+    config()->set('logging.channels.asiapay-test', ['driver' => 'single', 'path' => storage_path('logs/asiapay-test.log')]);
+    @unlink(storage_path('logs/asiapay-test.log'));
+
+    $envelope = test()->signedApiEnvelope([
+        'merch_order_id' => 'ORDER-LOG',
+        'order_status' => 'WAIT_PAY',
+        'total_amount' => '1000.000',
+        'trans_currency' => 'IQD',
+    ]);
+    $envelope['biz_content']['order_status'] = 'PAY_SUCCESS';
+
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'Bearer secret-token-value'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response($envelope, 200),
+    ]);
+
+    try {
+        app(AsiapayPaymentServiceContract::class)->queryOrder('ORDER-LOG');
+    } catch (AsiapayException) {
+    }
+
+    $log = (string) file_get_contents(storage_path('logs/asiapay-test.log'));
+
+    expect($log)->toContain('[AsiaPay] queryOrder request')
+        ->toContain('[AsiaPay] queryOrder response')
+        ->toContain('[AsiaPay] queryOrder response signature rejected')
+        ->toContain('order_status')
+        ->not->toContain('secret-token-value')
+        ->not->toContain(TestCase::TEST_PRIVATE_KEY)
+        ->not->toContain('test-app-secret');
+});
+
+it('inspects an order without failing on a bad signature', function () {
+    $envelope = test()->signedApiEnvelope(['merch_order_id' => 'ORDER-INS', 'order_status' => 'WAIT_PAY']);
+    $envelope['biz_content']['order_status'] = 'PAY_SUCCESS';
+
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'sandbox-token'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response($envelope, 200),
+    ]);
+
+    $this->artisan('asiapay:inspect', ['merch_order_id' => 'ORDER-INS'])
+        ->expectsOutputToContain('critical_mismatches')
+        ->assertSuccessful();
+});

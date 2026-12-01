@@ -146,6 +146,20 @@ $status->transId;
 $status->paymentOrderId;
 ```
 
+## Debugging
+
+```env
+ASIAPAY_LOG_CHANNEL=stack   # any log channel; empty = off
+```
+
+Logs every request (`biz_content`), response and signature check — never the access token, app secret or private key. To look at one order:
+
+```bash
+php artisan asiapay:inspect OTA0000002012AB
+```
+
+prints AsiaPay's raw `queryOrder` response and the signature report (signed claims, critical / other mismatches, claims missing from the body).
+
 ## Missed notifications: sync command
 
 ```bash

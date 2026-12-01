@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use LeviLabs\LaravelAsiapay\Exceptions\AsiapayException;
 use LeviLabs\LaravelAsiapay\Exceptions\AsiapayMerchantException;
+use LeviLabs\LaravelAsiapay\Support\AsiapayLog;
 use LeviLabs\LaravelAsiapay\Support\JwtSigner;
 use LeviLabs\LaravelAsiapay\Support\TokenNormalizer;
 
@@ -179,13 +180,28 @@ trait TalksToAsiapay
         };
 
         [$token, $body] = $send();
+
+        AsiapayLog::debug("{$action} request", [
+            'merchant' => $merchant,
+            'path' => $path,
+            'biz_content' => $bizContent,
+            'nonce_str' => $body['nonce_str'],
+            'timestamp' => $body['timestamp'],
+        ]);
+
         $response = $this->httpClient($merchant, $token)->post(ltrim($path, '/'), $body);
 
         if ($response->status() === 401) {
+            AsiapayLog::debug("{$action} got 401 — refreshing token and retrying once");
             $this->forgetAccessToken($merchant);
             [$token, $body] = $send();
             $response = $this->httpClient($merchant, $token)->post(ltrim($path, '/'), $body);
         }
+
+        AsiapayLog::debug("{$action} response", [
+            'http_status' => $response->status(),
+            'body' => $response->json() ?? $response->body(),
+        ]);
 
         if ($response->failed()) {
             $code = $response->json('code') ?? $response->json('errorCode');
@@ -207,8 +223,19 @@ trait TalksToAsiapay
         $this->assertApiSuccess($json, $action);
 
         if ($verifyResponseSign && isset($json['sign']) && is_string($json['sign']) && $json['sign'] !== '') {
-            if (! JwtSigner::verify($json, $config['private_key'])) {
-                throw AsiapayException::invalidResponseSignature($action);
+            $report = JwtSigner::inspect($json, $config['private_key']);
+
+            if (! $report['valid']) {
+                AsiapayLog::warning("{$action} response signature rejected", $report);
+
+                throw AsiapayException::invalidResponseSignature($action, $report['reason']);
+            }
+
+            if ($report['other_mismatches'] !== [] || $report['missing_from_body'] !== []) {
+                AsiapayLog::debug("{$action} response signature valid; non-critical differences", [
+                    'other_mismatches' => $report['other_mismatches'],
+                    'missing_from_body' => $report['missing_from_body'],
+                ]);
             }
         }
 

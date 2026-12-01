@@ -4,6 +4,9 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 
 ## Unreleased
 
+- Fix: paid `queryOrder` responses were rejected with "response signature verification failed". AsiaPay signs extra fields in a different format than the body (e.g. `total_amount` 2000 vs "2000.000"). The HMAC must still be valid and critical fields (order id, statuses, amounts — compared numerically — currency, result, code) must match; other differences are reported, not fatal. `JwtSigner::inspect()` returns the full report.
+- Add optional debug logging (`ASIAPAY_LOG_CHANNEL`): every request, response and signature check, never the token, app secret or private key.
+- Add `php artisan asiapay:inspect {merch_order_id}` and `inspectOrder()` to print an order's raw response and signature report.
 - Strip characters AsiaPay forbids from `title` (`~ ` ! # $ % ^ * ( ) - + = | / < > ? ; : " [ ] { } \ &`) — previously `preOrder` failed with `49401024995 Parameter:.title type mismatch`. See `Support\OrderTitle`.
 - Persist the order's `trade_type` (Checkout / Cross-App / PWA) on `asiapay_payments`; `PaymentCreated` now carries it. Existing installs get the `update_asiapay_payments_add_trade_type` migration.
 - Store `redirect_url` as `text`: Cross-App URLs (~1,100 chars) overflowed `string(255)`. Existing installs get the `widen_asiapay_payments_redirect_url` migration.

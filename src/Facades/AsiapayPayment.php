@@ -15,6 +15,7 @@ use LeviLabs\LaravelAsiapay\Services\AsiapayPaymentService;
  * @method static bool verifyWebhook(array<string, mixed> $payload, ?string $merchant = null)
  * @method static \LeviLabs\LaravelAsiapay\Data\WebhookNotificationData parseWebhook(array<string, mixed> $payload, ?string $merchant = null)
  * @method static string webhookAckBody()
+ * @method static array{response: array<string, mixed>, signature: array<string, mixed>|null, error: ?string} inspectOrder(string $merchOrderId, ?string $merchant = null)
  *
  * @see AsiapayPaymentService
  */

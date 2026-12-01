@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LeviLabs\LaravelAsiapay;
 
 use Illuminate\Support\Facades\Event;
+use LeviLabs\LaravelAsiapay\Console\Commands\InspectAsiapayOrder;
 use LeviLabs\LaravelAsiapay\Console\Commands\SyncAsiapayStatuses;
 use LeviLabs\LaravelAsiapay\Contracts\AsiapayPaymentServiceContract;
 use LeviLabs\LaravelAsiapay\Events\PaymentCreated;
@@ -25,7 +26,7 @@ class AsiapayServiceProvider extends PackageServiceProvider
             ->hasConfigFile('asiapay')
             ->hasMigrations('create_asiapay_payments_table', 'create_asiapay_refunds_table', 'widen_asiapay_payments_redirect_url', 'update_asiapay_payments_add_trade_type')
             ->runsMigrations()
-            ->hasCommand(SyncAsiapayStatuses::class);
+            ->hasCommands([SyncAsiapayStatuses::class, InspectAsiapayOrder::class]);
     }
 
     public function registeringPackage(): void

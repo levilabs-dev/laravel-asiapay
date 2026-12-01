@@ -16,6 +16,11 @@ interface AsiapayPaymentServiceContract
 
     public function queryOrder(string $merchOrderId, ?string $merchant = null): OrderStatusData;
 
+    /**
+     * @return array{response: array<string, mixed>, signature: array<string, mixed>|null, error: ?string}
+     */
+    public function inspectOrder(string $merchOrderId, ?string $merchant = null): array;
+
     public function refund(
         string $merchOrderId,
         string $refundRequestNo,

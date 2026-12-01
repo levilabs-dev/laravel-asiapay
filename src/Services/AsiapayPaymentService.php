@@ -16,8 +16,9 @@ use LeviLabs\LaravelAsiapay\Events\PaymentStatusChecked;
 use LeviLabs\LaravelAsiapay\Events\WebhookReceived;
 use LeviLabs\LaravelAsiapay\Exceptions\AsiapayException;
 use LeviLabs\LaravelAsiapay\Services\Concerns\TalksToAsiapay;
+use LeviLabs\LaravelAsiapay\Support\AsiapayLog;
+use LeviLabs\LaravelAsiapay\Support\JwtSigner;
 use LeviLabs\LaravelAsiapay\Support\OrderTitle;
-use LeviLabs\LaravelAsiapay\Support\WebhookVerifier;
 
 final class AsiapayPaymentService implements AsiapayPaymentServiceContract
 {
@@ -99,6 +100,41 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
         return $status;
     }
 
+    /**
+     * Debug helper: query an order WITHOUT failing on the response signature
+     * and return the raw response plus the signature report.
+     *
+     * @return array{response: array<string, mixed>, signature: array<string, mixed>|null, error: ?string}
+     */
+    public function inspectOrder(string $merchOrderId, ?string $merchant = null): array
+    {
+        $merchant ??= $this->defaultMerchant();
+        $config = $this->merchantConfig($merchant);
+
+        try {
+            $response = $this->signedPost(
+                $merchant,
+                'queryOrder',
+                'payment/gateway/payment/v1/merchant/queryOrder',
+                'payment.queryorder',
+                [
+                    'appid' => $config['app_id'],
+                    'merch_code' => $config['merch_code'],
+                    'merch_order_id' => $merchOrderId,
+                ],
+                verifyResponseSign: false,
+            );
+        } catch (AsiapayException $e) {
+            return ['response' => [], 'signature' => null, 'error' => $e->getMessage()];
+        }
+
+        $signature = isset($response['sign']) && is_string($response['sign'])
+            ? JwtSigner::inspect($response, $config['private_key'])
+            : null;
+
+        return ['response' => $response, 'signature' => $signature, 'error' => null];
+    }
+
     public function refund(
         string $merchOrderId,
         string $refundRequestNo,
@@ -143,7 +179,11 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
             throw AsiapayException::missingPrivateKey($merchant);
         }
 
-        return WebhookVerifier::verify($payload, $config['private_key']);
+        $report = JwtSigner::inspect($payload, $config['private_key']);
+
+        AsiapayLog::debug($report['valid'] ? 'webhook signature valid' : 'webhook signature rejected', $report);
+
+        return $report['valid'];
     }
 
     /**
