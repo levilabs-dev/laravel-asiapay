@@ -4,6 +4,7 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 
 ## Unreleased
 
+- Persist the order's `trade_type` (Checkout / Cross-App / PWA) on `asiapay_payments`; `PaymentCreated` now carries it. Existing installs get the `update_asiapay_payments_add_trade_type` migration.
 - Store `redirect_url` as `text`: Cross-App URLs (~1,100 chars) overflowed `string(255)`. Existing installs get the `widen_asiapay_payments_redirect_url` migration.
 - Fix response and webhook signature verification: AsiaPay signs a flattened subset of fields (e.g. `msg`, `result`, `nonce_str`, `code`, `merch_order_id`, `order_status`), not the whole body. Re-signing the body and comparing strings rejected every real response; signed claims are now decoded and matched field by field.
 - Add `OrderStatus::WaitPay` (`WAIT_PAY`, the testbed status for unpaid orders) and `OrderStatus::isPending()`.

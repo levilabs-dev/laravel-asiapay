@@ -23,7 +23,7 @@ class AsiapayServiceProvider extends PackageServiceProvider
         $package
             ->name('asiapay')
             ->hasConfigFile('asiapay')
-            ->hasMigrations('create_asiapay_payments_table', 'create_asiapay_refunds_table', 'widen_asiapay_payments_redirect_url')
+            ->hasMigrations('create_asiapay_payments_table', 'create_asiapay_refunds_table', 'widen_asiapay_payments_redirect_url', 'update_asiapay_payments_add_trade_type')
             ->runsMigrations()
             ->hasCommand(SyncAsiapayStatuses::class);
     }

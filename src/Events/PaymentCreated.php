@@ -6,6 +6,7 @@ namespace LeviLabs\LaravelAsiapay\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use LeviLabs\LaravelAsiapay\Data\PaymentData;
+use LeviLabs\LaravelAsiapay\Enums\TradeType;
 
 final class PaymentCreated
 {
@@ -16,5 +17,6 @@ final class PaymentCreated
         public readonly string $merchant,
         public readonly float $amount,
         public readonly string $title,
+        public readonly ?TradeType $tradeType = null,
     ) {}
 }

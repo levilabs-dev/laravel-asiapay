@@ -94,6 +94,18 @@ $payment = AsiapayPayment::createOrder(new PreOrderRequest(
 return redirect($payment->redirectUrl);
 ```
 
+### Payment methods (`trade_type`)
+
+AsiaPay offers three ways to pay. Pick one per order; the `merch_order_id` is bound to it.
+
+| `TradeType` | AsiaPay name | What `redirectUrl` is | Typical use |
+| ----------- | ------------ | --------------------- | ----------- |
+| `Checkout` | Dynamic QR | AsiaPay's hosted payment page — shows a QR (scan with the AsiaPay app) with a countdown | Web, WebView, another device |
+| `CrossApp` | AsiaPay App | A hand-off page that opens the AsiaPay app (`asiapay://h5checkout`) | Mobile app on the payer's phone |
+| `Pwa` | Static QR | A link carrying a `payToken` — encode it as the QR yourself | Printed / on-screen static QR |
+
+The chosen type is stored on `asiapay_payments.trade_type`.
+
 `merch_order_id` must be unique per merchant. Amounts are sent as IQD strings with two decimal places (`trans_currency` defaults to `IQD`).
 
 ## The webhook notification

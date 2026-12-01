@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('merchant')->default('default');
             $table->string('merch_order_id')->unique();
             $table->string('prepay_id')->nullable()->index();
+            $table->string('trade_type')->nullable();
             $table->string('payment_order_id')->nullable()->index();
             $table->string('trans_id')->nullable()->index();
             $table->string('order_status')->default('UNKNOWN')->index();

@@ -10,11 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LeviLabs\LaravelAsiapay\Enums\OrderStatus;
 use LeviLabs\LaravelAsiapay\Enums\TradeStatus;
+use LeviLabs\LaravelAsiapay\Enums\TradeType;
 
 /**
  * @property string $merchant
  * @property string $merch_order_id
  * @property string|null $prepay_id
+ * @property TradeType|null $trade_type
  * @property string|null $payment_order_id
  * @property string|null $trans_id
  * @property OrderStatus $order_status
@@ -37,6 +39,7 @@ class AsiapayPayment extends Model
         return [
             'order_status' => OrderStatus::class,
             'trade_status' => TradeStatus::class,
+            'trade_type' => TradeType::class,
             'amount' => 'decimal:3',
             'meta' => 'array',
             'checked_at' => 'immutable_datetime',

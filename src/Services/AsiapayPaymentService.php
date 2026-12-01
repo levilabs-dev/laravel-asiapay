@@ -67,7 +67,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
 
         $payment = PaymentData::fromApiResponse($response);
 
-        PaymentCreated::dispatch($payment, $merchant, $order->totalAmount, $order->title);
+        PaymentCreated::dispatch($payment, $merchant, $order->totalAmount, $order->title, $order->tradeType);
 
         return $payment;
     }

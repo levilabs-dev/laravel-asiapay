@@ -23,6 +23,7 @@ final class PersistAsiapayPayment
             [
                 'merchant' => $event->merchant,
                 'prepay_id' => $payment->prepayId,
+                'trade_type' => $event->tradeType?->value,
                 'order_status' => OrderStatus::Unknown,
                 'amount' => $event->amount,
                 'currency' => (string) config('asiapay.currency', 'IQD'),

@@ -7,6 +7,7 @@ use LeviLabs\LaravelAsiapay\Contracts\AsiapayPaymentServiceContract;
 use LeviLabs\LaravelAsiapay\Data\PreOrderRequest;
 use LeviLabs\LaravelAsiapay\Enums\OrderStatus;
 use LeviLabs\LaravelAsiapay\Enums\RefundStatus;
+use LeviLabs\LaravelAsiapay\Enums\TradeType;
 use LeviLabs\LaravelAsiapay\Exceptions\AsiapayException;
 use LeviLabs\LaravelAsiapay\Models\AsiapayPayment;
 use LeviLabs\LaravelAsiapay\Models\AsiapayRefund;
@@ -42,6 +43,9 @@ it('creates an order and persists it', function () {
 
     expect(AsiapayPayment::query()->where('merch_order_id', 'ORDER-100')->value('amount'))
         ->toEqual(50.0);
+
+    expect(AsiapayPayment::query()->where('merch_order_id', 'ORDER-100')->first()->trade_type)
+        ->toBe(TradeType::Checkout);
 });
 
 it('rejects a non-positive amount before sending a request', function () {
