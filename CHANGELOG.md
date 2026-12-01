@@ -4,6 +4,7 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 
 ## Unreleased
 
+- Refund responses sign `biz_content` as a Java Map string (`{merch_order_id=…, refund_status=…}`); its fields are now parsed and checked like any other claim, so `refund_status` / `refund_amount` are verified against the body.
 - Fix: refunds failed with `49401024995 Parameter:.refund_reason type mismatch` — `refund_reason` now gets the same cleanup as `title`.
 - Add `OrderStatus::PayFailed` (`PAY_FAILED`, what the testbed returns for failed payments) and `OrderStatus::isFailed()`; it's terminal, so sync stops re-checking it.
 - Fields AsiaPay signs but leaves out of the body (e.g. `trans_id` on a paid `queryOrder`) are copied into `biz_content` after signature verification, so `OrderStatusData::$transId` is filled.

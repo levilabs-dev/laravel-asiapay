@@ -131,6 +131,18 @@ final class JwtSigner
                 return $report;
             }
 
+            // Refund responses sign biz_content as a Java Map string:
+            // "{merch_order_id=X, refund_status=REFUND_SUCCESS, …}". Compare
+            // its fields one by one instead of the string against the object.
+            if ($key === 'biz_content' && is_string($claimed) && is_array($payload['biz_content'] ?? null)) {
+                [$critical, $other, $missing] = self::compareFields(self::parseMapString($claimed), $payload['biz_content'], 'biz_content.');
+                $report['critical_mismatches'] += $critical;
+                $report['other_mismatches'] += $other;
+                $report['missing_from_body'] = [...$report['missing_from_body'], ...$missing];
+
+                continue;
+            }
+
             if (array_key_exists($key, $payload)) {
                 $actual = $payload[$key];
             } elseif (array_key_exists($key, $biz)) {
@@ -158,6 +170,65 @@ final class JwtSigner
         $report['valid'] = true;
 
         return $report;
+    }
+
+    /**
+     * @param  array<string, string>  $fields
+     * @param  array<array-key, mixed>  $body
+     * @return array{0: array<string, array{claimed: mixed, body: mixed}>, 1: array<string, array{claimed: mixed, body: mixed}>, 2: list<string>}
+     */
+    private static function compareFields(array $fields, array $body, string $prefix): array
+    {
+        $critical = [];
+        $other = [];
+        $missing = [];
+
+        foreach ($fields as $key => $claimed) {
+            if (! array_key_exists($key, $body)) {
+                $missing[] = $prefix.$key;
+
+                continue;
+            }
+
+            if (self::sameValue($key, $claimed, $body[$key])) {
+                continue;
+            }
+
+            $entry = ['claimed' => $claimed, 'body' => $body[$key]];
+            if (in_array($key, self::CRITICAL_CLAIMS, true)) {
+                $critical[$prefix.$key] = $entry;
+            } else {
+                $other[$prefix.$key] = $entry;
+            }
+        }
+
+        return [$critical, $other, $missing];
+    }
+
+    /**
+     * "{a=1, b=x y, c=2026-12-01 17:41:04}" → ['a' => '1', 'b' => 'x y', 'c' => '2026-12-01 17:41:04']
+     *
+     * @return array<string, string>
+     */
+    private static function parseMapString(string $value): array
+    {
+        $value = trim($value);
+        if (str_starts_with($value, '{') && str_ends_with($value, '}')) {
+            $value = substr($value, 1, -1);
+        }
+
+        $fields = [];
+        // Split on ", " only when it is followed by "key=" so values may contain commas.
+        foreach (preg_split('/,\s(?=[A-Za-z_][A-Za-z0-9_]*=)/', $value) ?: [] as $pair) {
+            $pos = strpos($pair, '=');
+            if ($pos === false) {
+                continue;
+            }
+
+            $fields[trim(substr($pair, 0, $pos))] = trim(substr($pair, $pos + 1));
+        }
+
+        return $fields;
     }
 
     /**

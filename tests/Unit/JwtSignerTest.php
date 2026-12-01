@@ -143,3 +143,39 @@ it('rejects a response whose signed order_status differs from the body', functio
     expect($report['valid'])->toBeFalse()
         ->and($report['critical_mismatches'])->toHaveKey('order_status');
 });
+
+it('checks refund fields inside the map-string biz_content claim AsiaPay signs', function () {
+    $privateKey = TestCase::TEST_PRIVATE_KEY;
+
+    // Shape of the real testbed refund response (order 22, 2026-12-01).
+    $response = [
+        'result' => 'SUCCESS', 'code' => '0', 'msg' => 'success', 'nonce_str' => 'n1', 'sign_type' => 'JWTSecret',
+        'biz_content' => [
+            'merch_code' => 'MC0200',
+            'merch_order_id' => 'OTA00000022FFPR',
+            'trans_order_id' => '20701108C117420600001002',
+            'refund_order_id' => '20701008C117441100001002',
+            'refund_amount' => '3000.000',
+            'refund_currency' => 'IQD',
+            'refund_status' => 'REFUND_SUCCESS',
+            'refund_time' => '2026-12-01 17:44:13',
+        ],
+    ];
+    $map = '{merch_order_id=OTA00000022FFPR, merch_code=MC0200, trans_order_id=20701108C117420600001002, '
+        .'refund_order_id=20701008C117441100001002, refund_amount=3000.000, refund_currency=IQD, '
+        .'refund_status=REFUND_SUCCESS, refund_time=2026-12-01 17:44:13, business_type=BuyGoods}';
+    $response['sign'] = JwtSigner::sign(['msg' => 'success', 'result' => 'SUCCESS', 'biz_content' => $map, 'nonce_str' => 'n1', 'code' => '0'], $privateKey);
+
+    $report = JwtSigner::inspect($response, $privateKey);
+    expect($report['valid'])->toBeTrue()
+        ->and($report['other_mismatches'])->toBe([])
+        ->and($report['missing_from_body'])->toBe(['biz_content.business_type']);
+
+    // A body claiming success when the signed status says otherwise is rejected.
+    $response['sign'] = JwtSigner::sign(['msg' => 'success', 'result' => 'SUCCESS', 'nonce_str' => 'n1', 'code' => '0',
+        'biz_content' => str_replace('REFUND_SUCCESS', 'REFUND_FAIL', $map)], $privateKey);
+
+    $report = JwtSigner::inspect($response, $privateKey);
+    expect($report['valid'])->toBeFalse()
+        ->and($report['critical_mismatches'])->toHaveKey('biz_content.refund_status');
+});
