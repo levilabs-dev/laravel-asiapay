@@ -19,6 +19,9 @@ enum OrderStatus: string
 
     case PayFail = 'PAY_FAIL';
 
+    /** What the testbed actually returns for a failed / abandoned payment. */
+    case PayFailed = 'PAY_FAILED';
+
     case PayPending = 'PAY_PENDING';
 
     case PayClosed = 'PAY_CLOSED';
@@ -37,7 +40,7 @@ enum OrderStatus: string
     public function isTerminal(): bool
     {
         return match ($this) {
-            self::PaySuccess, self::PayFail, self::PayClosed => true,
+            self::PaySuccess, self::PayFail, self::PayFailed, self::PayClosed => true,
             default => false,
         };
     }
@@ -45,6 +48,14 @@ enum OrderStatus: string
     public function isPending(): bool
     {
         return $this === self::WaitPay || $this === self::PayPending;
+    }
+
+    /**
+     * Final and not paid — the order can't be paid any more.
+     */
+    public function isFailed(): bool
+    {
+        return in_array($this, [self::PayFail, self::PayFailed, self::PayClosed], true);
     }
 
     public function isSuccessful(): bool

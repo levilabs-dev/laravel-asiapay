@@ -237,7 +237,36 @@ trait TalksToAsiapay
                     'missing_from_body' => $report['missing_from_body'],
                 ]);
             }
+
+            // AsiaPay sometimes signs a field without putting it in the body
+            // (e.g. trans_id on a paid queryOrder). It's signed, so it can be
+            // trusted — copy it into biz_content for the DTOs.
+            $json = $this->withSignedOnlyFields($json, $report);
         }
+
+        return $json;
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     * @param  array{claims: array<string, mixed>|null, missing_from_body: list<string>}  $report
+     * @return array<string, mixed>
+     */
+    private function withSignedOnlyFields(array $json, array $report): array
+    {
+        if ($report['missing_from_body'] === [] || ! is_array($report['claims'])) {
+            return $json;
+        }
+
+        $biz = is_array($json['biz_content'] ?? null) ? $json['biz_content'] : [];
+
+        foreach ($report['missing_from_body'] as $key) {
+            if (array_key_exists($key, $report['claims']) && is_scalar($report['claims'][$key])) {
+                $biz[$key] = (string) $report['claims'][$key];
+            }
+        }
+
+        $json['biz_content'] = $biz;
 
         return $json;
     }

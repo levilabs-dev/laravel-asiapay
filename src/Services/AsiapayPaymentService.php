@@ -149,7 +149,8 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
             'merch_code' => $config['merch_code'],
             'merch_order_id' => $merchOrderId,
             'refund_request_no' => $refundRequestNo,
-            'refund_reason' => $refundReason,
+            // Same character rules as title (49401024995 otherwise).
+            'refund_reason' => OrderTitle::sanitize($refundReason, 'Refund'),
         ];
 
         $response = $this->signedPost(

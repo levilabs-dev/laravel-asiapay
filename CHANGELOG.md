@@ -4,6 +4,9 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 
 ## Unreleased
 
+- Fix: refunds failed with `49401024995 Parameter:.refund_reason type mismatch` — `refund_reason` now gets the same cleanup as `title`.
+- Add `OrderStatus::PayFailed` (`PAY_FAILED`, what the testbed returns for failed payments) and `OrderStatus::isFailed()`; it's terminal, so sync stops re-checking it.
+- Fields AsiaPay signs but leaves out of the body (e.g. `trans_id` on a paid `queryOrder`) are copied into `biz_content` after signature verification, so `OrderStatusData::$transId` is filled.
 - Fix: paid `queryOrder` responses were rejected with "response signature verification failed". AsiaPay signs extra fields in a different format than the body (e.g. `total_amount` 2000 vs "2000.000"). The HMAC must still be valid and critical fields (order id, statuses, amounts — compared numerically — currency, result, code) must match; other differences are reported, not fatal. `JwtSigner::inspect()` returns the full report.
 - Add optional debug logging (`ASIAPAY_LOG_CHANNEL`): every request, response and signature check, never the token, app secret or private key.
 - Add `php artisan asiapay:inspect {merch_order_id}` and `inspectOrder()` to print an order's raw response and signature report.

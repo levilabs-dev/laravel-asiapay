@@ -251,3 +251,65 @@ it('inspects an order without failing on a bad signature', function () {
         ->expectsOutputToContain('critical_mismatches')
         ->assertSuccessful();
 });
+
+it('reads trans_id from the signature when AsiaPay leaves it out of the body', function () {
+    // Shape of a real paid testbed response (order 20/21 on 2026-12-01).
+    $envelope = [
+        'result' => 'SUCCESS', 'code' => '0', 'msg' => 'success', 'nonce_str' => 'n1', 'sign_type' => 'JWTSecret',
+        'biz_content' => [
+            'merch_order_id' => 'OTA00000021PDAC',
+            'order_status' => 'PAY_SUCCESS',
+            'payment_order_id' => '20701108C116594900001001',
+            'trans_time' => '2026-12-01 16:59:51',
+            'trans_currency' => 'IQD',
+            'total_amount' => '3000.000',
+        ],
+    ];
+    $envelope['sign'] = JwtSigner::sign([
+        'msg' => 'success', 'result' => 'SUCCESS', 'order_status' => 'PAY_SUCCESS', 'nonce_str' => 'n1', 'code' => '0',
+        'trans_currency' => 'IQD', 'total_amount' => '3000.000', 'merch_order_id' => 'OTA00000021PDAC',
+        'trans_id' => '04352400000001072324', 'trans_time' => '2026-12-01 16:59:51', 'payment_order_id' => '20701108C116594900001001',
+    ], TestCase::TEST_PRIVATE_KEY);
+
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'Bearer t'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response($envelope, 200),
+    ]);
+
+    $status = app(AsiapayPaymentServiceContract::class)->queryOrder('OTA00000021PDAC');
+
+    expect($status->isSuccessful())->toBeTrue()
+        ->and($status->transId)->toBe('04352400000001072324');
+});
+
+it('treats PAY_FAILED as a final failure', function () {
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'Bearer t'], 200),
+        '*/payment/gateway/payment/v1/merchant/queryOrder' => Http::response(test()->signedApiEnvelope([
+            'merch_order_id' => 'OTA00000019Y8OS',
+            'order_status' => 'PAY_FAILED',
+            'payment_order_id' => null,
+            'total_amount' => null,
+        ]), 200),
+    ]);
+
+    $status = app(AsiapayPaymentServiceContract::class)->queryOrder('OTA00000019Y8OS');
+
+    expect($status->orderStatus)->toBe(OrderStatus::PayFailed)
+        ->and($status->orderStatus->isFailed())->toBeTrue()
+        ->and($status->orderStatus->isTerminal())->toBeTrue();
+});
+
+it('strips characters AsiaPay forbids from the refund reason', function () {
+    Http::fake([
+        '*/payment/gateway/payment/v1/token' => Http::response(['token' => 'Bearer t'], 200),
+        '*/payment/gateway/payment/v1/merchant/refund' => Http::response(test()->signedApiEnvelope([
+            'merch_order_id' => 'ORDER-R', 'refund_status' => 'REFUND_SUCCESS', 'refund_amount' => '1.000',
+        ]), 200),
+    ]);
+
+    app(AsiapayPaymentServiceContract::class)->refund('ORDER-R', 'RF1', 'One to One - trip #21 cancelled');
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), 'merchant/refund')
+        && $request['biz_content']['refund_reason'] === 'One to One trip 21 cancelled');
+});
