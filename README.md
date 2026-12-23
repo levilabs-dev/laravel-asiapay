@@ -1,3 +1,5 @@
+<img src="art/banner.webp" alt="Laravel AsiaPay package by Levi Labs" width="100%">
+
 # Laravel AsiaPay SDK — Payment Gateway & Webhooks
 
 <p>
