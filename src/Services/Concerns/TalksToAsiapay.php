@@ -68,19 +68,23 @@ trait TalksToAsiapay
         return (string) config('asiapay.default', 'default');
     }
 
-    private function httpClient(string $merchant, ?string $accessToken = null): PendingRequest
+    private function httpClient(string $merchant, bool $idempotent, ?string $accessToken = null): PendingRequest
     {
         $config = $this->merchantConfig($merchant);
 
         $request = Http::baseUrl($config['base_url'].'/')
             ->withHeaders(['X-APP-Key' => $config['app_key']])
             ->timeout((int) config('asiapay.http.timeout', 30))
-            ->retry(
-                (int) config('asiapay.http.retry_times', 1),
-                (int) config('asiapay.http.retry_sleep_ms', 200),
-            )
             ->acceptJson()
             ->asJson();
+
+        if ($idempotent) {
+            $request = $request->retry(
+                (int) config('asiapay.http.retry_times', 1),
+                (int) config('asiapay.http.retry_sleep_ms', 200),
+                throw: false,
+            );
+        }
 
         if ($accessToken !== null && $accessToken !== '') {
             $request = $request->withToken(TokenNormalizer::stripBearerPrefix($accessToken));
@@ -122,7 +126,7 @@ trait TalksToAsiapay
     {
         $config = $this->merchantConfig($merchant);
 
-        $response = $this->httpClient($merchant)->post(self::TOKEN_PATH, [
+        $response = $this->httpClient($merchant, idempotent: true)->post(self::TOKEN_PATH, [
             'appSecret' => $config['app_secret'],
         ]);
 
@@ -159,6 +163,9 @@ trait TalksToAsiapay
     }
 
     /**
+     * Retries are limited to idempotent calls so a timeout cannot create a
+     * second order or a second refund.
+     *
      * @param  array<string, mixed>  $bizContent
      * @return array<string, mixed>
      */
@@ -169,6 +176,7 @@ trait TalksToAsiapay
         string $apiMethod,
         array $bizContent,
         bool $verifyResponseSign = true,
+        bool $idempotent = false,
     ): array {
         $config = $this->merchantConfig($merchant);
 
@@ -189,13 +197,13 @@ trait TalksToAsiapay
             'timestamp' => $body['timestamp'],
         ]);
 
-        $response = $this->httpClient($merchant, $token)->post(ltrim($path, '/'), $body);
+        $response = $this->httpClient($merchant, $idempotent, $token)->post(ltrim($path, '/'), $body);
 
         if ($response->status() === 401) {
             AsiapayLog::debug("{$action} got 401 — refreshing token and retrying once");
             $this->forgetAccessToken($merchant);
             [$token, $body] = $send();
-            $response = $this->httpClient($merchant, $token)->post(ltrim($path, '/'), $body);
+            $response = $this->httpClient($merchant, $idempotent, $token)->post(ltrim($path, '/'), $body);
         }
 
         AsiapayLog::debug("{$action} response", [

@@ -26,7 +26,7 @@ final class PersistAsiapayPayment
                 'trade_type' => $event->tradeType?->value,
                 'order_status' => OrderStatus::Unknown,
                 'amount' => $event->amount,
-                'currency' => (string) config('asiapay.currency', 'IQD'),
+                'currency' => $event->currency ?? (string) config('asiapay.currency', 'IQD'),
                 'title' => $event->title,
                 'redirect_url' => $payment->redirectUrl,
                 'meta' => $payment->raw,
@@ -38,38 +38,38 @@ final class PersistAsiapayPayment
     {
         $status = $event->status;
 
-        AsiapayPayment::query()->updateOrCreate(
-            ['merch_order_id' => $status->merchOrderId],
-            array_filter([
+        AsiapayPayment::query()
+            // Only a new row falls back to 0: a missing amount must not erase a stored one.
+            ->firstOrCreate(['merch_order_id' => $status->merchOrderId], ['amount' => 0])
+            ->update(array_filter([
                 'merchant' => $event->merchant,
                 'order_status' => $status->orderStatus,
-                'amount' => (float) $status->totalAmount,
+                'amount' => (float) $status->totalAmount ?: null,
                 'currency' => $status->currency,
                 'trans_id' => $status->transId,
                 'payment_order_id' => $status->paymentOrderId,
                 'meta' => $status->raw,
                 'checked_at' => now(),
-            ], fn ($value) => $value !== null),
-        );
+            ], fn ($value) => $value !== null));
     }
 
     public function onWebhook(WebhookReceived $event): void
     {
         $notification = $event->notification;
 
-        AsiapayPayment::query()->updateOrCreate(
-            ['merch_order_id' => $notification->merchOrderId],
-            array_filter([
+        AsiapayPayment::query()
+            // Only a new row falls back to 0: a missing amount must not erase a stored one.
+            ->firstOrCreate(['merch_order_id' => $notification->merchOrderId], ['amount' => 0])
+            ->update(array_filter([
                 'merchant' => $event->merchant,
                 'trade_status' => $notification->tradeStatus,
-                'amount' => (float) $notification->totalAmount,
+                'amount' => (float) $notification->totalAmount ?: null,
                 'currency' => $notification->currency,
                 'trans_id' => $notification->transId,
                 'payment_order_id' => $notification->paymentOrderId,
                 'meta' => $notification->raw,
                 'checked_at' => now(),
-            ], fn ($value) => $value !== null),
-        );
+            ], fn ($value) => $value !== null));
     }
 
     public function onRefunded(PaymentRefunded $event): void

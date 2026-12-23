@@ -232,7 +232,7 @@ try {
 - **Verify webhook signatures** before updating order state; match `merch_order_id`, amount, and currency.
 - **Use `queryOrder`** before fulfilling high-value orders — do not rely on redirect URLs alone.
 - **TLS verification is never disabled** in this SDK.
-- **Response and webhook signatures** are verified by decoding the HS256 `sign` and requiring every signed claim to match the body. AsiaPay signs a flattened subset of fields (not the whole envelope), so only signed fields are trusted.
+- **Response and webhook signatures** are verified by decoding the HS256 `sign` and requiring every signed claim to match the body. AsiaPay signs a flattened subset of fields (not the whole envelope), so only signed fields are trusted. A webhook is rejected unless `merch_order_id` and `trade_status` are both signed.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 

@@ -27,10 +27,13 @@ class SyncAsiapayStatuses extends Command
 
         $pending = AsiapayPayment::query()
             ->whereNotIn('order_status', $terminalStatuses)
+            ->oldest('updated_at')
             ->limit($limit)
             ->get();
 
         foreach ($pending as $payment) {
+            $payment->touch();
+
             try {
                 $payments->queryOrder($payment->merch_order_id, $payment->merchant);
             } catch (Throwable $e) {

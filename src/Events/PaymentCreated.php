@@ -18,5 +18,6 @@ final class PaymentCreated
         public readonly float $amount,
         public readonly string $title,
         public readonly ?TradeType $tradeType = null,
+        public readonly ?string $currency = null,
     ) {}
 }

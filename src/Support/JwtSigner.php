@@ -79,6 +79,7 @@ final class JwtSigner
      * the body. Safe to log (contains no secrets).
      *
      * @param  array<string, mixed>  $payload
+     * @param  list<string>  $required  Fields that must be among the signed claims.
      * @return array{
      *     valid: bool,
      *     reason: ?string,
@@ -88,7 +89,7 @@ final class JwtSigner
      *     missing_from_body: list<string>
      * }
      */
-    public static function inspect(array $payload, string $privateKey): array
+    public static function inspect(array $payload, string $privateKey, array $required = []): array
     {
         $report = [
             'valid' => false,
@@ -163,6 +164,13 @@ final class JwtSigner
 
         if ($report['critical_mismatches'] !== []) {
             $report['reason'] = 'signed value differs from body: '.implode(', ', array_keys($report['critical_mismatches']));
+
+            return $report;
+        }
+
+        $unsigned = array_diff($required, array_keys($claims));
+        if ($unsigned !== []) {
+            $report['reason'] = 'not signed: '.implode(', ', $unsigned);
 
             return $report;
         }

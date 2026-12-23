@@ -31,7 +31,7 @@ final readonly class WebhookNotificationData
         return new self(
             merchOrderId: is_string($payload['merch_order_id'] ?? null) ? $payload['merch_order_id'] : '',
             tradeStatus: TradeStatus::fromGateway(is_string($payload['trade_status'] ?? null) ? $payload['trade_status'] : null),
-            totalAmount: is_string($payload['total_amount'] ?? null) ? $payload['total_amount'] : '0',
+            totalAmount: is_numeric($payload['total_amount'] ?? null) ? (string) $payload['total_amount'] : '0',
             currency: is_string($payload['trans_currency'] ?? null) ? $payload['trans_currency'] : 'IQD',
             appId: is_string($payload['appid'] ?? null) ? $payload['appid'] : null,
             merchCode: is_string($payload['merch_code'] ?? null) ? $payload['merch_code'] : null,

@@ -313,3 +313,53 @@ it('strips characters AsiaPay forbids from the refund reason', function () {
     Http::assertSent(fn ($request) => str_ends_with($request->url(), 'merchant/refund')
         && $request['biz_content']['refund_reason'] === 'One to One trip 21 cancelled');
 });
+
+it('stores the currency the order was created with', function () {
+    Http::fake([
+        '*/token' => Http::response(['token' => 'sandbox-token']),
+        '*/merchant/preOrder' => Http::response(test()->signedApiEnvelope([
+            'merch_order_id' => 'ORDER-USD',
+            'redirect_url' => 'https://pay.test',
+        ])),
+    ]);
+
+    app(AsiapayPaymentServiceContract::class)->createOrder(new PreOrderRequest(
+        merchOrderId: 'ORDER-USD',
+        totalAmount: 50.0,
+        title: 'Test purchase',
+        currency: 'USD',
+    ));
+
+    expect(AsiapayPayment::query()->sole()->currency)->toBe('USD');
+});
+
+it('reads an amount AsiaPay sends as a number', function () {
+    Http::fake([
+        '*/token' => Http::response(['token' => 'sandbox-token']),
+        '*/merchant/queryOrder' => Http::response(test()->signedApiEnvelope([
+            'merch_order_id' => 'ORDER-NUM',
+            'order_status' => 'PAY_SUCCESS',
+            'total_amount' => 1250,
+        ])),
+    ]);
+
+    expect(app(AsiapayPaymentServiceContract::class)->queryOrder('ORDER-NUM')->totalAmount)->toBe('1250')
+        ->and(AsiapayPayment::query()->sole()->amount)->toEqual(1250);
+});
+
+it('retries order queries but never a refund', function () {
+    config()->set('asiapay.http.retry_times', 3);
+    config()->set('asiapay.http.retry_sleep_ms', 0);
+
+    Http::fake([
+        '*/token' => Http::response(['token' => 'sandbox-token']),
+        '*/merchant/refund' => Http::response(['errorMsg' => 'Server error'], 500),
+        '*/merchant/queryOrder' => Http::sequence()
+            ->push(['errorMsg' => 'Server error'], 500)
+            ->push(test()->signedApiEnvelope(['merch_order_id' => 'ORDER-R', 'order_status' => 'PAY_SUCCESS', 'total_amount' => '10.00'])),
+    ]);
+
+    expect(fn () => app(AsiapayPaymentServiceContract::class)->refund('ORDER-R', 'REF-1', 'Test'))->toThrow(AsiapayException::class)
+        ->and(Http::recorded(fn ($request) => str_ends_with($request->url(), '/refund')))->toHaveCount(1)
+        ->and(app(AsiapayPaymentServiceContract::class)->queryOrder('ORDER-R')->isSuccessful())->toBeTrue();
+});

@@ -20,6 +20,11 @@ All notable changes to `levilabs/laravel-asiapay` will be documented in this fil
 - Default token cache TTL lowered to 40 minutes, matching AsiaPay's official SDK (tokens live 60 minutes).
 - Add an opt-in live testbed suite (`tests/Live`), verified against Checkout, Cross-App and PWA.
 - Bump `firebase/php-jwt` to `^7.2` (security hardening; HS256 usage unchanged).
+- Security: webhooks are rejected unless AsiaPay signed `merch_order_id` and `trade_status`. Before, any JWT made with the same key could be attached to a forged notification.
+- Orders and refunds are never sent twice. Only read-only requests are retried, and a failed retry throws the package exception instead of Laravel's `RequestException`.
+- The sync command checks the least recently checked rows first, so rows that never resolve no longer block newer ones.
+- A missing or numeric `total_amount` no longer overwrites the stored amount with 0.
+- The stored currency is the one the order was created with; `PaymentCreated` now carries it.
 
 ## 1.0.0
 

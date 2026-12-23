@@ -33,3 +33,23 @@ it('syncs non-terminal payments from the API', function () {
     expect(AsiapayPayment::query()->where('merch_order_id', 'ORDER-SYNC')->value('order_status'))
         ->toBe(OrderStatus::PaySuccess);
 });
+
+it('reaches every open order even when the first one keeps failing', function () {
+    foreach (['ORDER-STUCK', 'ORDER-PAID'] as $orderId) {
+        AsiapayPayment::query()->create(['merch_order_id' => $orderId, 'order_status' => OrderStatus::Unknown, 'amount' => 25, 'currency' => 'IQD']);
+    }
+
+    Http::fake([
+        '*/token' => Http::response(['token' => 'sandbox-token']),
+        '*/merchant/queryOrder' => fn ($request) => $request['biz_content']['merch_order_id'] === 'ORDER-PAID'
+            ? Http::response(test()->signedApiEnvelope(['merch_order_id' => 'ORDER-PAID', 'order_status' => 'PAY_SUCCESS', 'total_amount' => '25.000']))
+            : Http::response(['errorMsg' => 'Order not found'], 400),
+    ]);
+
+    $this->travel(1)->minutes();
+    $this->artisan('asiapay:sync-statuses', ['--limit' => 1])->assertSuccessful();
+    $this->travel(1)->minutes();
+    $this->artisan('asiapay:sync-statuses', ['--limit' => 1])->assertSuccessful();
+
+    expect(AsiapayPayment::query()->where('merch_order_id', 'ORDER-PAID')->value('order_status'))->toBe(OrderStatus::PaySuccess);
+});

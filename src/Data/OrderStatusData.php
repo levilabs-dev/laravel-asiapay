@@ -33,7 +33,7 @@ final readonly class OrderStatusData
         return new self(
             merchOrderId: is_string($biz['merch_order_id'] ?? null) ? $biz['merch_order_id'] : '',
             orderStatus: OrderStatus::fromGateway(is_string($biz['order_status'] ?? null) ? $biz['order_status'] : null),
-            totalAmount: is_string($biz['total_amount'] ?? null) ? $biz['total_amount'] : '0',
+            totalAmount: is_numeric($biz['total_amount'] ?? null) ? (string) $biz['total_amount'] : '0',
             currency: is_string($biz['trans_currency'] ?? null) ? $biz['trans_currency'] : 'IQD',
             transId: is_string($biz['trans_id'] ?? null) ? $biz['trans_id'] : null,
             paymentOrderId: is_string($biz['payment_order_id'] ?? null) ? $biz['payment_order_id'] : null,

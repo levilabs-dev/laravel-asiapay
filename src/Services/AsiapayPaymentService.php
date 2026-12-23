@@ -19,6 +19,7 @@ use LeviLabs\LaravelAsiapay\Services\Concerns\TalksToAsiapay;
 use LeviLabs\LaravelAsiapay\Support\AsiapayLog;
 use LeviLabs\LaravelAsiapay\Support\JwtSigner;
 use LeviLabs\LaravelAsiapay\Support\OrderTitle;
+use LeviLabs\LaravelAsiapay\Support\WebhookVerifier;
 
 final class AsiapayPaymentService implements AsiapayPaymentServiceContract
 {
@@ -69,7 +70,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
 
         $payment = PaymentData::fromApiResponse($response);
 
-        PaymentCreated::dispatch($payment, $merchant, $order->totalAmount, $order->title, $order->tradeType);
+        PaymentCreated::dispatch($payment, $merchant, $order->totalAmount, $order->title, $order->tradeType, $bizContent['trans_currency']);
 
         return $payment;
     }
@@ -91,6 +92,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
             'payment/gateway/payment/v1/merchant/queryOrder',
             'payment.queryorder',
             $bizContent,
+            idempotent: true,
         );
 
         $status = OrderStatusData::fromApiResponse($response);
@@ -123,6 +125,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
                     'merch_order_id' => $merchOrderId,
                 ],
                 verifyResponseSign: false,
+                idempotent: true,
             );
         } catch (AsiapayException $e) {
             return ['response' => [], 'signature' => null, 'error' => $e->getMessage()];
@@ -180,7 +183,7 @@ final class AsiapayPaymentService implements AsiapayPaymentServiceContract
             throw AsiapayException::missingPrivateKey($merchant);
         }
 
-        $report = JwtSigner::inspect($payload, $config['private_key']);
+        $report = JwtSigner::inspect($payload, $config['private_key'], WebhookVerifier::REQUIRED_CLAIMS);
 
         AsiapayLog::debug($report['valid'] ? 'webhook signature valid' : 'webhook signature rejected', $report);
 

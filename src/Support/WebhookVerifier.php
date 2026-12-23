@@ -10,6 +10,12 @@ namespace LeviLabs\LaravelAsiapay\Support;
 final class WebhookVerifier
 {
     /**
+     * Fields AsiaPay must have signed itself. Without this, any other JWT made
+     * with the same key could be attached to a forged notification.
+     */
+    public const REQUIRED_CLAIMS = ['merch_order_id', 'trade_status'];
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     public static function verify(array $payload, string $privateKey): bool
@@ -18,7 +24,7 @@ final class WebhookVerifier
             return false;
         }
 
-        return JwtSigner::verify($payload, $privateKey);
+        return JwtSigner::inspect($payload, $privateKey, self::REQUIRED_CLAIMS)['valid'];
     }
 
     /**
